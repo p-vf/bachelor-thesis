@@ -14,8 +14,8 @@ A deterministic finite automaton (DFA) is a 5-tuple $M = \langle Q, \Sigma, \del
     \item $q_0 \in Q$ is the start state
     \item $F \subseteq Q$ is the set of accept states (or final states).
 \end{itemize}
-For readability we define $\delta(q, \varepsilon) = q$ and $\delta(q, aw) = \delta(\delta(q, a), w)$ where $\varepsilon$ denotes the word with length 0, $q \in Q$, $a \in \Sigma$ and $w \in \Sigma^+$. \todo{this overload clashes with the signature of $\delta$.. how can this be fixed?}
-If the DFA is clear from context, we write $q \cdot w$ instead of $\delta(q, w)$.
+For readability we define $\delta^*: Q \times \Sigma^* \rightarrow Q$ with $\delta^*(q, \varepsilon) = q$ and $\delta^*(q, aw) = \delta^*(\delta(q, a), w)$ where $\varepsilon$ denotes the word with length 0, $q \in Q$, $a \in \Sigma$ and $w \in \Sigma^*$.
+If the DFA is clear from context, we write $q \cdot w$ instead of $\delta^*(q, w)$ and for simpler notation we usually write $\delta$ instead of $\delta^*$.
 \end{definition}
 
 \begin{definition}
@@ -45,6 +45,8 @@ Let $M$ be a DFA. The language recognized by $M$ is defined as $\mathcal L(M) = 
 Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be a DFA and $q, q' \in Q$ be states in this DFA.
 We say $q'$ is reachable from $q$ if there is a word $w \in \Sigma^*$ such that $\delta(q, w) = q'$.
 We say $q$ is reachable if $q$ is reachable from the start state $q_0$.
+We say the word $w \in \Sigma^*$ reaches state $q$ from state $p$ if $\delta(p, w) = q$
+We say the word $w \in \Sigma^*$ reaches state $q$ if $\delta(q_0, w) = q$
 \end{definition}
 
 \begin{example}
@@ -172,17 +174,19 @@ Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be an acyclic DFA. The heigh
 \end{definition}
 
 \begin{definition}
-Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be a DFA. Then the signature of state $q$ is the set
-\[S(q) = \{(a, q') \mid a \in \Sigma, q \cdot a = q'\} \cup \begin{cases}\{+\} &\text{if } q \in F \\\{-\} &\text{otherwise.}\end{cases}\]
+Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be a DFA. Then the signature of state $q$ in $M$ is the set
+\[S_M(q) = \{(a, p) \mid a \in \Sigma, q \cdot a = p\} \cup \begin{cases}\{+\} &\text{if } q \in F \\\{-\} &\text{otherwise.}\end{cases}\]
+If automaton $M$ is clear from context, we write $S(p)$ instead of $S_M(p)$.
 \end{definition}
 \begin{definition}
 \label{def:equiv-states}
 Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be a DFA.
-Two states $p, q \in Q$ are called equivalent (denoted $p \equiv q$) if for all $w \in \Sigma^*$, the statement $p \cdot w \in F$ iff $q \cdot w \in F$ holds.
+Two states $p, q \in Q$ are called equivalent in $M$ (denoted $p \equiv_M q$) if for all $w \in \Sigma^*$, the statement $p \cdot w \in F$ iff $q \cdot w \in F$ holds.
+If automaton $M$ is clear from context, we write $p \equiv q$ instead of $p \equiv_M q$.
 \end{definition}
 More intuitively, two states $p$ and $q$ are equivalent if the automaton $M'$ with initial state $q$ and the automaton $M''$ with initial state $p$ (where the states, alphabets, transition functions and final states in $M'$ and $M''$ are the same as in $M$) recognize the same language.
 
-One thing to note here is that for states $p, q \in Q$, the statement $S(p) = S(q)$ implies $p \equiv q$ but $p \equiv q$ does not imply $S(p) = S(q)$ (see Figure~\ref{fig:ex-equiv-but-distinct-sig}).
+One thing to note here is that for states $p$ and $q$ from automaton $M$, the statement $S_M(p) = S_M(q)$ implies $p \equiv_M q$ but $p \equiv_M q$ does not imply $S_M(p) = S_M(q)$ (see Figure~\ref{fig:ex-equiv-but-distinct-sig}).
 
 \begin{figure}[htp]
     \centering
@@ -206,12 +210,12 @@ To address this inefficiency, Revuz's Algorithm for minimizing DFAs can be utili
 
 \section{Merging States}
 During Revuz's algorithm, the $\textit{merge}$ operation is performed repeatedly.
-This operation is defined by $A' = \textit{merge}(A, p, q)$ where $A = \langle Q_A, \Sigma, \delta_A, q_0, F_A \rangle$ is the original DFA and $p$, $q$ are states in $Q_A$ and $A' = \langle Q_A \setminus q, \Sigma, \delta_{A'}, q_0, F_A \setminus q \rangle$ is the resulting DFA with
-\[\delta_{A'}(p, a) = \begin{cases}
-    \delta_A(q', a), &\text{if } \delta_A(q', a) \ne q \\
-    p, &\text{otherwise.}
+This operation is defined by $A' = \textit{merge}(A, p, q)$ where $A = \langle Q_A, \Sigma, \delta_A, q_0, F_A \rangle$ is the original DFA and $p$, $q$ are states in $Q_A$ and $A' = \langle Q_A \setminus \{q\}, \Sigma, \delta_{A'}, q_0, F_A \setminus \{q\} \rangle$ is the resulting DFA with
+\[\delta_{A'}(s, a) = \begin{cases}
+    p, &\text{if } \delta_A(s, a) = q \\
+    \delta_A(s, a), &\text{otherwise.}
 \end{cases}\]
-This operation is only defined if the two states $p$, $q$ have the same signature which means $p \equiv q$. By the definition of equivalent states we get that $A$ recognizes the same language that $A'$ does, i.e. $\mathcal L(A) = \mathcal L(A')$. An example application of this operation is depicted in Figure \ref{fig:ex-merge-dfa}.
+This operation is only defined if $S_A(p) = S_A(q)$ and $q \ne q_0$. It can be shown that $A$ recognizes the same language that $A'$ does, i.e. $\mathcal L(A) = \mathcal L(A')$. An example application of this operation is depicted in Figure \ref{fig:ex-merge-dfa}.
 \begin{figure}[htp]
     \centering
     \includegraphics[height=.5\textwidth]{Figures/merge-dfa-example.png}
@@ -249,7 +253,7 @@ The algorithm for constructing a minimal DFCA is similar to Revuz's algorithm in
 
 \section{Preliminaries}
 \label{sec:preliminaries}
-At first, we have to define some constructs to be able to understand the algorithm that generates a minimal DFCA. The definitions and lemmas are take from the paper by C\^ampeanu et. al. (citation needed) and proofs of lemmas are omitted here for brevity.
+At first, we have to define some constructs to be able to understand the algorithm that generates a minimal DFCA. The definitions and lemmas are taken from the paper by C\^ampeanu et. al. (citation needed) and proofs of lemmas are omitted here for brevity.
 
 \begin{definition}
 Let $A = \langle Q, \Sigma, \delta, 0, F \rangle$ be a DFA. We define, for each state $q \in Q$,
@@ -262,28 +266,29 @@ Let $A = \langle Q, \Sigma, \delta, 0, F \rangle$ be a DFCA of a language $L$. L
 
 We notice that the relation $\sim_A$ is reflexive, symmetric but not transitive.
 \todo{add example}
-Additionally, it is a generalization of the equivalence relation from Definition~\ref{def:equiv-states}, i.e. $p \equiv q$ implies $p \sim_A q$ for any states $p, q$.
+Additionally, it is a generalization of the equivalence relation from Definition~\ref{def:equiv-states}, i.e. $p \equiv_A q$ implies $p \sim_A q$ for any states $p$ and $q$.
 
-\begin{lemma}
-\label{lem:lemma15}
-Let $A = \langle Q, \Sigma, \delta, 0, F \rangle$ be a DFCA of a language $L$. Let $s, p, q \in Q$ such that $\textit{level}(s) = i, \textit{level}(p) = j, \textit{level}(q) = m$ with $i \le j \le m$. The following statements are true:
-\begin{enumerate}[{(\arabic*)}]
-    \item If $s \sim_A p$ and $s \sim_A q$ then $p \sim_A q$.
-    \item If $s \sim_A p$ and $p \sim_A q$ then $s \sim_A q$.
-    \item If $s \sim_A p$ and $p \not\sim_A q$ then $s \not\sim_A q$.
-\end{enumerate}
-\end{lemma}
-This Lemma is not proven here but a proof can be found in the paper (citation needed). It is used to justify the correctness of the algorithm that follows.
+% \begin{lemma}
+% \label{lem:lemma15}
+% Let $A = \langle Q, \Sigma, \delta, 0, F \rangle$ be a DFCA of a language $L$. Let $s, p, q \in Q$ such that $\textit{level}(s) = i, \textit{level}(p) = j, \textit{level}(q) = m$ with $i \le j \le m$. The following statements are true:
+% \begin{enumerate}[{(\arabic*)}]
+%     \item If $s \sim_A p$ and $s \sim_A q$ then $p \sim_A q$.
+%     \item If $s \sim_A p$ and $p \sim_A q$ then $s \sim_A q$.
+%     \item If $s \sim_A p$ and $p \not\sim_A q$ then $s \not\sim_A q$.
+% \end{enumerate}
+% \end{lemma}
+% This Lemma is not proven here but a proof can be found in the paper (citation needed). It is used to justify the correctness of the algorithm that follows.
 
-During the algorithm, a partition of the states $D_i$ is needed. It is defined in the following.
+During the algorithm, a partition $D_i$ of the states is needed. It is defined in the following.
 
 \begin{definition}
-Let $A = \langle Q, \Sigma, \delta, 0, F \rangle$ be a DFCA of a language $L$.
+Let $A = \langle Q, \Sigma, \delta, 0, F \rangle$ be a DFA of a language $L$.
+
 We define $D_{-1}(A)$ as the set $\{s \in Q \mid \delta(s, w) \notin F, \text{for all } w \in \Sigma^*\}$, i.e. the set of sink states.
-We define $\gamma_s(A) = \min{w \mid \delta(s, w) \in F}$ where $s \in Q$ is a state and the minimum is taken over the quasi-lexicographical order. \todo{introduce quasi-lexicographical order or just take the minimum length instead of a concrete word ($\lvert \gamma_s \rvert$ instead of $\gamma_s$)}
-Then we define $D_i(A)$ as the set $\{s \in Q \mid \lvert \gamma_s(A) \rvert = i\}$, for each $i \in \mathbb N_0$.
+
+Let $\varepsilon_s(A) = \min\{\lvert w \rvert \mid \delta(s, w) \in F\}$ be the length of a shortest word that reaches a final state from state $s$ in $A$.
+Then $D_i(A)$ is defined as $D_i(A) = \{s \in Q \mid \varepsilon_s(A) = i\}$, for each $i \in \mathbb \{0, \ldots, l\}$, where $l$ is the length of the longest word in $L$.
 \end{definition}
-We know in our case that $\lvert \gamma_s(A) \rvert$ is bounded by the length of the longest word $l$ which means $D_i(A) = \emptyset$ for all $i > l$, so we only have to calculate $D_i(A)$ for $i \in \{0, \ldots, l\}$. \todo{check this paragraph, maybe it's unnecessary (could be mentioned when we actually use it in the algorithm, or the definition of $D_i$ could be limited to integers smaller or equal to $l$)}
 
 \begin{lemma}
 \label{lem:lemma24}
@@ -292,27 +297,32 @@ Let $A = \langle Q, \Sigma, \delta, 0, F \rangle$ be a DFCA of a language $L$, a
 
 To put this lemma in other words: if two states are in different partitions, they cannot be similar.
 
-% The algorithm only works on ordered DFAs which are defined by the property that $\delta(i, a) = j$ implies that $i \le j$ for all states $i, j$ and letters $a$. We see that a maximal state is always a sink.
+\begin{definition}
+    A DFA $A = \langle Q, \Sigma, 0, \delta, F \rangle$ together with an order $\le_A$ over the states $Q$ is ordered if $\delta(p, a) = q$ implies that $p \le_A q$ for all states $p, q$ and letters $a$.
+\end{definition}
+We see that maximal elements in the order $\le_A$ are sinks in $A$.
 
 \begin{lemma}
 \label{lem:lemma25}
-Let $A = \langle Q, \Sigma, 0, \delta, F \rangle$ be an ordered DFA accepting language $L$, $p, q \in Q \setminus D_{-1}(A)$, and either $p, q \in F$ or $p, q \notin F$. If for all $a \in \Sigma$, $\delta(p, a) \sim_A \delta(q, a)$, then $p \sim_A q$
-\end{lemma}
+Let $A = \langle Q, \Sigma, 0, \delta, F \rangle$ be an ordered DFA accepting language $L$, $p, q \in Q \setminus D_{-1}(A)$, and either $p, q \in F$ or $p, q \notin F$.
 
+If $\delta(p, a) \sim_A \delta(q, a)$ holds for all letters $a \in \Sigma$, then $p \sim_A q$.
+\end{lemma}
+\todo{I think we can merge Lemma~\ref{lem:lemma25} and Lemma~\ref{lem:lemma26} rather nicely, but I didn't do it yet so as to not stray too far from the paper. (they are Lemma 25 and 26 respectively in the paper)}
 \begin{lemma}
 \label{lem:lemma26}
-Let $A = \langle Q, \Sigma, 0, \delta, F \rangle$ be an ordered DFA accepting $L$ such that $\delta(0, w) = s$ implies $\lvert w \rvert$ is the length of the minimal word $x_s$ for which $\delta(0, x_s) = s$ for all $s \in Q$. Let $p, q \in Q \setminus D_{-1}(A)$. If there exists $a \in \Sigma$ such that $\delta(p, a) \not\sim_A \delta(q, a)$, then $p \not\sim_A q$
+Let $A = \langle Q, \Sigma, 0, \delta, F \rangle$ be an ordered DFA accepting $L$ such that $\delta(0, w) = s = \delta(0, w')$ implies $\lvert w \rvert = \lvert w' \rvert$ for all $w, w' \in \Sigma^*$, for all $s \in Q$. Let $p, q \in Q \setminus D_{-1}(A)$.
+
+If there exists a letter $a \in \Sigma$ such that $\delta(p, a) \not\sim_A \delta(q, a)$, then $p \not\sim_A q$.
 \end{lemma}
 
-Many DFAs don't satisfy the preconditions of Lemma~\ref{lem:lemma26}, which means this result cannot be used without transforming the input DFA. This transformation uses an automaton $B = \langle Q_B, \Sigma, 0, \delta_B, F_B \rangle$ which is defined by the length $l$ of the longest word in the target language $L$ and defined as follows:
-$Q_B = \{0, \ldots, l+1\}$, $\delta_B(i, a) = i + 1$ for all $i \in {0, \ldots, l}$ and $\delta(l + 1, a) = l + 1$ for all $a \in \Sigma$, $F_B = {0, \ldots, l}$.
-We transform the input automaton $A = \langle Q_A, \Sigma, q_0, \delta_A, F_A \rangle$ by constructing the product automaton $A$ and $B$, resulting in automaton $C$ for which $\mathcal L(C) = \mathcal L(A) \cap \mathcal L(B)$, or explicitly, $C$ be written as $C = \langle Q_C, \Sigma, \langle q_0, 0 \rangle, \delta_C, F_C \rangle$ where $Q_C = Q_A \times Q_B$, $F_C = F_A \times F_B$, and $\delta_C(\langle p, q \rangle , a) = \langle \delta_A(p, a), \delta_B(q, a) \rangle$ and unreachable states in $Q_C$ and $F_C$ are eliminated.
+Many DFAs don't satisfy the precondition of Lemma~\ref{lem:lemma26}, which means this result cannot be used without transforming the input DFA. This transformation uses an automaton $B = \langle Q_B, \Sigma, 0, \delta_B, F_B \rangle$ which is defined by the length $l$ of the longest word in the target language $L$ and is defined as follows:
+$Q_B = \{0, \ldots, l+1\}$, $\delta_B(i, a) = i + 1$ for all $i \in {0, \ldots, l}$ and $\delta(l + 1, a) = l + 1$ for all $a \in \Sigma$, $F_B = {0, \ldots, l}$. One can see that $\mathcal L(B) = \Sigma^{\le l}$.
+We transform the input automaton $A = \langle Q_A, \Sigma, q_0, \delta_A, F_A \rangle$ by constructing the product automaton of $A$ and $B$, resulting in automaton $C$ which can be written as $C = \langle Q_C, \Sigma, \langle q_0, 0 \rangle, \delta_C, F_C \rangle$ where $Q_C = Q_A \times Q_B$, $F_C = F_A \times F_B$, and $\delta_C(\langle p, q \rangle , a) = \langle \delta_A(p, a), \delta_B(q, a) \rangle$ and unreachable states in $Q_C$ and $F_C$ are eliminated. We see that $\mathcal L(C) = \mathcal L(A) \cap \mathcal L(B) = \mathcal L(A) \cap \Sigma^{\le l} = \mathcal L(A)$ since $\mathcal L(A) \subseteq \Sigma^{\le l}$ by the definition of $l$.
 
-Intuitively, this automaton is similar to the automaton $A$, just that the states are annotated with the length of the word that got them there. I.e. if $\langle p, i \rangle \in Q_C$ then $p$ is reached by a word of length $i$. If multiple words with different lengths reach a state in $A$, multiple states are present in $Q_C$, one for each length of word that arrives at this state. Additionally, any state $\langle p, l + 1 \rangle$ is a sink state.
+Intuitively, this automaton is similar to the automaton $A$, just that the states are annotated with the length of the word(s) that reach this state. I.e. if $\langle p, i \rangle \in Q_C$ then $p$ is reached by a word of length $i$. If multiple words with different lengths reach a state in $A$, multiple states are present in $Q_C$, one for each length of word that reaches this state.
 
-The automaton $C$ recognizes the same language as $A$ because $\mathcal L (A) \subseteq \Sigma^{\le l} = \mathcal L(B)$ and together with the order $\langle p, i \rangle \le \langle q, j \rangle$ iff $i < j$ or $i = j$ and $p \le q$ over the states $Q_C$ (where the order over $Q_B$ is the canonical order over the natural numbers and the order over $Q_A$ may be arbitrarily chosen\todo{check this}) satisfies the precondition of Lemma~\ref{lem:lemma26}.
-
-
+The automaton $C$ together with the order $\langle p, i \rangle \le_C \langle q, j \rangle$ iff $i < j$ or $i = j$ and $p \le_A q$ over the states $Q_C$ (where the order over $Q_B$ is the canonical order over the natural numbers and the order $\le_A$ may be arbitrarily chosen\todo{check this}) satisfies the precondition of Lemma~\ref{lem:lemma26}.
 
 \begin{lemma}
 \label{lem:lemma28}
@@ -321,7 +331,7 @@ For the DFA $C$ constructed above we have $\langle p, i \rangle \sim_C \langle p
 
 \begin{lemma}
 \label{lem:lemma29}
-For the DFA $C$ constructed above we have $\langle p, l + 1 - i \rangle \sim_C \alpha$, for all $\alpha \in D_j(C)$, and $i, j \in Q_C$ with $0 \le i \le j \le l$, where $p$ is a sink state in $A$. \todo{write this more nicely, i.e. maybe use integers as labels in $A$}
+For the DFA $C$ constructed above we have $\langle p, l + 1 - i \rangle \sim_C \alpha$, for any $\alpha \in D_j(C)$, and $i, j \in Q_C$ with $0 \le i \le j \le l$, where $p$ is a sink state in $A$. \todo{write this more nicely, i.e. maybe use integers as labels in $A$}
 \end{lemma}
 
 
@@ -329,7 +339,7 @@ For the DFA $C$ constructed above we have $\langle p, l + 1 - i \rangle \sim_C \
 The first part of the algorithm computes the relation $\sim_C$ for automaton $C$ which was constructed in the previous section from the input automaton $A$. The second part then uses this relation to compute the output DFCA $D$ which is a minimal DFCA.
 
 \subsection{Computing $\sim_C$}
-To represent the similarity relation $\sim_C$ over the states of the automaton $C$, we define for each state $q \in Q_C$ a set $S_q = \{p \in Q_C \mid p \sim_C q \text{ with } p \le q\}$ where the order over the states of $C$ is the one that was defined previously.
+To represent the similarity relation $\sim_C$ over the states of the automaton $C$, we define for each state $q \in Q_C$ a set $S_q = \{p \in Q_C \mid p \sim_C q \text{ with } p \le_C q\}$ where the order $\le_C$ over the states of $C$ is the one that was defined previously.
 
 In other words: $S_q$ is the set of states that are similar to the state $q$ and greater or equal to $q$. So $p \sim_C q$ iff $\max\{p, q\} \in S_{\min\{p, q\}}$. To compute the $S_q$ for all $q \in Q_C$ we do the procedure showed in Algorithm \ref{algo:similarity}.
 
@@ -338,7 +348,7 @@ In other words: $S_q$ is the set of states that are similar to the state $q$ and
 \label{algo:similarity}
 Input: DFA $C = \langle Q_C, \Sigma, q_0, \delta_C, F_C \rangle$ as constructed in Section~\ref{sec:preliminaries}.
 
-Output: The sets $S_q$ for all $q \in Q$.
+Output: The sets $S_q$ for all $q \in Q_C$.
 
 In the following, when we write ``add $p \sim_C q$'' we actually mean ``add $\max\{p, q\}$ to $S_{\min\{p, q\}}$''.
 \begin{enumerate}[(\arabic*)]
@@ -359,7 +369,7 @@ In the following, when we write ``add $p \sim_C q$'' we actually mean ``add $\ma
 \end{algorithm}
 \todo{this depends on the labels of the states of $A$... I guess we have to introduce $A$ as an ordered automaton with only one sink, with integers as states and their canonical order}
 
-Step 2(a) follows from Lemma~\ref{lem:lemma28}, 2(b) from Lemma~\ref{lem:lemma29}, 2(c) from reflexivity of $\sim_C$ and step 4 from Lemma~\ref{lem:lemma15} \todo{doesn't step 4 follow from Lemma~\ref{lem:lemma26}?}.
+Step 2(a) follows from Lemma~\ref{lem:lemma28}, 2(b) from Lemma~\ref{lem:lemma29}, 2(c) from reflexivity of $\sim_C$ and step 4 from Lemma~\ref{lem:lemma25} and \ref{lem:lemma26}.
 By Lemma~\ref{lem:lemma24} only states within the same $D_i(C)$ set can be similar to each other, so in step 4, we only have to compare states from the same $D_i(C)$.
 
 \subsection{Computing the Minimal DFCA}
