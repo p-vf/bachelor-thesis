@@ -1,0 +1,73 @@
+\chapter{Converting a Set of Plans to a DFA}
+\label{ch:plan2dfa}
+The result of top-k planners such as SymK (citation needed) is a finite set of plans, i.e. a set of sequences of actions, or in other words a finite language over the actions. In our case, these finite sets of languages are explicitly represented as a set of words. DFAs can be used to compactly represent finite languages. In this chapter, we take a look at how we can construct a minimal DFA from the explicit representation of the language that represent the same language, i.e. given a finite language $L \subset A^*$, how do we construct a minimal DFA $M$ with $\mathcal L(M) = L$.
+
+The following definitions are from Revuz (citation needed).
+
+\begin{definition}
+Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be an acyclic DFA. The height $h(q)$ of a state $q \in Q$ is defined as the length of the longest word $w \in \Sigma^*$ for which $q \cdot w \in F$.
+\end{definition}
+
+\begin{definition}
+Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be a DFA. Then the signature of state $q$ in $M$ is the set
+\[S_M(q) = \{(a, p) \mid a \in \Sigma, q \cdot a = p\} \cup \begin{cases}\{+\} &\text{if } q \in F \\\{-\} &\text{otherwise.}\end{cases}\]
+If automaton $M$ is clear from context, we write $S(p)$ instead of $S_M(p)$.
+\end{definition}
+\begin{definition}
+\label{def:equiv-states}
+Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be a DFA.
+Two states $p, q \in Q$ are called equivalent in $M$ (denoted $p \equiv_M q$) if for all $w \in \Sigma^*$, the statement $p \cdot w \in F$ iff $q \cdot w \in F$ holds.
+If automaton $M$ is clear from context, we write $p \equiv q$ instead of $p \equiv_M q$.
+\end{definition}
+More intuitively, two states $p$ and $q$ are equivalent if the automaton $M'$ with initial state $q$ and the automaton $M''$ with initial state $p$ (where the states, alphabets, transition functions and final states in $M'$ and $M''$ are the same as in $M$) recognize the same language.
+
+One thing to note here is that for states $p$ and $q$ from automaton $M$, the statement $S_M(p) = S_M(q)$ implies $p \equiv_M q$ but $p \equiv_M q$ does not imply $S_M(p) = S_M(q)$ (see Figure~\ref{fig:ex-equiv-but-distinct-sig}).
+
+\begin{figure}[htp]
+    \centering
+    \includegraphics[height=.3\textwidth]{Figures/dfa-equiv-but-distinct-signature.png}
+    \captionsetup{justification=centering}
+    \caption{The depicted DFA has states 1 and 2 which are equivalent, but their signatures are distinct: $S(1) = \{(a, 3), (b, 3), -\} \ne \{(a, 4), (b, 4), -\} = S(2)$}
+    \label{fig:ex-equiv-but-distinct-sig}
+\end{figure}
+
+\section{Generating a DFA Given a Finite Language}
+\label{sec:gen-prefix-tree}
+To generate a DFA given a finite set of words, we use the method of constructing a tree-shaped DFA. This DFA is a prefix-tree, also known as a trie.
+To construct this DFA, we start with a DFA consisting of only the start state $q_0$, and a sink state $\bot$, neither of which is a final state. Initially, $q \cdot a = \bot$ holds for any state $q$, also for states that are added during the following procedure.
+We then iterate over all words in the language.
+For each word, we iterate over its symbols -- here labelled $a$ --, keeping track in which state we are in the DFA -- here labelled $q$ -- until we (a) reach the end of the word, at which point $q$ is marked as a final state or (b) the successor state $q \cdot a = \bot$ is the sink state, at which point we add a new state $q'$ with $q \cdot a = q'$.
+
+\todo{add pseudocode}
+
+We obtain an acyclic DFA that recognizes exactly the language that was given. However, notice that this DFA is not very efficient with respect to the number of states: for example, all final states without successor (i.e. states that only have transitions to the sink state) could be merged into one state without changing the language.
+To address this inefficiency, Revuz's Algorithm for minimizing DFAs can be utilized, which is described in the following.
+
+\section{Merging States}
+During Revuz's algorithm, the $\textit{merge}$ operation is performed repeatedly.
+This operation is defined by $A' = \textit{merge}(A, p, q)$ where $A = \langle Q_A, \Sigma, \delta_A, q_0, F_A \rangle$ is the original DFA and $p$, $q$ are states in $Q_A$ and $A' = \langle Q_A \setminus \{q\}, \Sigma, \delta_{A'}, q_0, F_A \setminus \{q\} \rangle$ is the resulting DFA with
+\[\delta_{A'}(s, a) = \begin{cases}
+    p, &\text{if } \delta_A(s, a) = q \\
+    \delta_A(s, a), &\text{otherwise.}
+\end{cases}\]
+This operation is only defined if $S_A(p) = S_A(q)$ and $q \ne q_0$. It can be shown that $A$ recognizes the same language that $A'$ does, i.e. $\mathcal L(A) = \mathcal L(A')$. An example application of this operation is depicted in Figure \ref{fig:ex-merge-dfa}.
+\begin{figure}[htp]
+    \centering
+    \includegraphics[height=.5\textwidth]{Figures/merge-dfa-example.png}
+    \captionsetup{justification=centering}
+    \caption{The operation of merging state 4 into state 3 on the DFA $E$ from Example \ref{ex:dfa}, $\textit{merge}(E, 3, 4)$ depicted visually}
+    \label{fig:ex-merge-dfa}
+\end{figure}
+
+\section{Revuz's Algorithm}
+Revuz's algorithm finds, given a DFA $M$ with states $Q$ and final states $F$, the minimal DFA $M'$ (with respect to the number of states) for which $\mathcal L(M) = \mathcal L(M')$.
+
+As a first step of Revuz's algorithm on a general acyclic DFA we have to eliminate unreachable states from the DFA\footnote{There are no unreachable states in the prefix tree we constructed, so this step is not necessary in our case.}.
+Then the remaining states in $Q$ are partitioned into sets $Q_i$ where each state in $Q_i$ has height $i$.
+In the next step, for each $i \in \{0, 1, \ldots\}$ in increasing order we merge all states $p, q \in Q_i$ for which $S(p) = S(q)$. Since we go by increasing height, it can be proven that that $S(p) = S(q)$ implies $p \equiv q$, which means we merge all equivalent states. The result of this is DFA $M'$ with no pairwise equivalent states, which is a minimal DFA.
+
+To compute the $Q_i$ we must traverse the DFA from its final states backwards, on each state keeping track of the maximal height. States which are not reached by this traversal are irrelevant and don't have to be included in the partition\footnote{Since we apply the algorithm on the prefix tree from Section~\ref{sec:gen-prefix-tree}, this only applies to the sink state.}.
+
+To merge the equivalent states in $Q_i$, we can create a list of the states and sort them lexicographically by their signatures. Equivalent states in the sorted list are next to eachother, so we can merge consecutive equivalent states in this list and be sure that we merged all equivalent states.
+
+\todo{add pseudocode}
