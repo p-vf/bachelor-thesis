@@ -43,8 +43,8 @@ Let $M$ be a DFA. The language recognized by $M$ is defined as $\mathcal L(M) = 
 
 \begin{definition}
 Let $M = \langle Q, \Sigma, \delta, q_0, F \rangle$ be a DFA and $q, q' \in Q$ be states in this DFA.
-We say $q'$ is reachable from $q$ if there is a word $w \in \Sigma^*$ such that $\delta(q, w) = q'$.
-We say $q$ is reachable if $q$ is reachable from the start state $q_0$.
+We say $q'$ is reachable from $q$ in $M$ if there is a word $w \in \Sigma^*$ such that $\delta(q, w) = q'$.
+We say $q$ is reachable in $M$ if $q$ is reachable from the start state $q_0$ in $M$.
 We say the word $w \in \Sigma^*$ reaches state $q$ from state $p$ if $\delta(p, w) = q$
 We say the word $w \in \Sigma^*$ reaches state $q$ if $\delta(q_0, w) = q$
 \end{definition}

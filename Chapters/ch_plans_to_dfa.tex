@@ -71,3 +71,219 @@ To compute the $Q_i$ we must traverse the DFA from its final states backwards, o
 To merge the equivalent states in $Q_i$, we can create a list of the states and sort them lexicographically by their signatures. Equivalent states in the sorted list are next to eachother, so we can merge consecutive equivalent states in this list and be sure that we merged all equivalent states.
 
 \todo{add pseudocode}
+
+\section{Incremental Algorithm}
+We see that in the previous algorithm, we construct the full prefix tree of the language before we minimize the DFA. Since the prefix tree of a language is often significantly bigger than the minimal DFA of the language, needing to compute the prefix-tree of the language as an intermediary result may cause us to run out of memory, even if the minimal DFA would easily fit into memory.
+
+To combat this, we can implement Revuz's Algorithm as an incremental Algorithm, where the input is a stream of words. The way the incremental Algorithm works is very similar to the classical implementation of Revuz's Algorithm. In Revuz's Algorithm, we go through all words and add them to our intermediary result (the prefix tree) which only at the very end gets minimized. In the incremental Algorithm, we interleave the minimization into the addition of the word to the intermediary result, so instead of only minimizing at the end, we minimize the structure every time a word is added.
+
+This means that instead of having the full prefix-tree as an intermediary result, we have minimal DFAs as intermediary results, which often are significantly smaller with respect to the number of states. Additionally, the size of the intermediary results can be insightful, as adding a word to the DFA that doesn't fit the structure of the previously added words might introduce more states than a word that fits the pattern.
+
+\subsection{Construction}
+First, we need a way to add a word to an existing DFA. Let $w \in \Sigma*$ be the word we want to add to the acyclic DFA $M = \langle Q_M, \Sigma, q_0, \delta_M, F_M \rangle$, let all the states in $Q_M$ be reachable in $M$ and let there only be one sink state in $M$. Further let
+$W = \langle Q_W, \Sigma, 0, \delta_W, \{\lvert w \rvert\}\rangle$ with states $Q_W = \{0, \ldots, \lvert w \rvert + 1\}$ and transition function $\delta_W$
+\[\delta_W(i, a) = \begin{cases}
+i + 1 &\text{ if } a = w_{i + 1}, \\
+\lvert w \rvert + 1&\text{ otherwise} \\
+\end{cases}\]
+\todo{introduce index notation on words. This one is 1-indexed.}
+for all $i \in \{0, \ldots, \lvert w \rvert\}$, $a \in \Sigma$ be a DFA that recognizes the language $\{w\}$. We can see that $\lvert w \rvert + 1$ is a sink state in $W$. A DFA $M'$ that recognizes the language $\mathcal{L}(M) \cup \{w\}$ is received by constructing the product automaton $M' = \langle Q_{M'}, \Sigma, q_{0M'}, \delta_{M'}, F_{M'} \rangle$ of $M$ and $W$ with
+\begin{align*}
+Q_{M'} &= Q_M \times Q_W, \\
+q_{0M'} &= \langle q_0, 0 \rangle, \\
+F_{M'} &= Q_M \times \{\lvert w \rvert\} \cup F_M \times Q_W  \text{, and } \\
+\delta_{M'}(\langle p, q \rangle, a) &= \langle\delta_M(p, a), \delta_W(q, a)\rangle \text{ for all }p \in Q_M, q \in Q_W \text{ and } a \in \Sigma.\\
+\end{align*}
+Unreachable states of this automaton can be eliminated.
+
+It might not immediately be obvious how this product automaton can be constructed efficiently. We can shed light on the structure of $M'$ by investigating how any state $q \in Q_M$ from the original DFA $M$ may appear in a state $\langle q, i \rangle \in Q_{M'}$ that is reachable in DFA $M'$, i.e. there exists a word $w'$ such that $\delta^*_{M'}(q_{0M'}, w') = \langle q, i \rangle$.
+
+To do this, it is helpful to categorize the states of automaton $M$: let $q \in Q_M$ be a state in the automaton $M$. We call $q$ a prefix state if there exists a prefix $w'$ of $w$ (i.e. there exists $v \in \Sigma^*$ s.t. $w'v = w$) with $\delta^*_M(q_0, w') = q$ and $q$ is not the sink state. We subdivide the set of prefix states into states which are only reached by one word (a prefix) and states which are reached by multiple words. The former we call \emph{uniquely reachable} prefix states, the latter \emph{multiply reachable} prefix states. Notice that any prefix state that is a successor of a multiply reachable prefix state must also be multiply reachable.
+If $q$ is no prefix state, we call it a normal state.
+
+Now we can investigate case by case how any state $q$ from automaton $M$ appears in the product automaton, based on the classification of $q$:
+\begin{enumerate}[(\arabic*)]
+    \item State $q$ is a prefix state.
+    \begin{enumerate}[(\alph*)]
+        \item State $q$ is uniquely reachable by the word $w'$. We know $\langle q, \lvert w' \rvert \rangle$ is reachable in the product automaton, and no other state $\langle q, i \rangle \in Q_{M'}$ is reachable in $M'$ with $i \ne \lvert w' \rvert$. We call this state a prefix state in the product automaton.
+        \item State $q$ is multiply reachable by word $w'$ and $w''$, where $w' \ne w''$ and $w'$ is a prefix of $w$. We know the state $\langle q, \lvert w' \rvert \rangle$ is reached in automaton $M'$ by the word $w'$ and the state $\langle q, \lvert w \rvert + 1 \rangle$ is reached by word $w''$. No further states containing $q$ exist in the product automaton $M'$ because any other non-prefix word will lead to $\langle q, \lvert w \rvert + 1 \rangle$ and no other prefix of $w$ than $w'$ can exist that reaches $q$ in automaton $M$ (because $M$ is acyclic and $q$ is not the sink state). We call the state $\langle q, \lvert w' \rvert \rangle$ a cloned prefix state in the product automaton, and we call $\langle q, \lvert w \rvert + 1 \rangle$ a normal state in the product automaton.
+    \end{enumerate}
+    \item State $q$ is a normal state.
+    \begin{enumerate}[(\alph*)]
+        \item State $q$ is the not the sink state. We know $q$ appears exactly once in the form of $\langle q, \lvert w \rvert + 1 \rangle$ in the automaton $Q_{M'}$ because $\delta^*_W(q_0, w') = \lvert w \rvert + 1$ for any word $w'$ that is not a prefix of $w$.
+        \item State $q$ is the sink state. We know $q$ appears as $\langle q, \lvert w \rvert + 1 \rangle$ in the product automaton $M'$, but it may also appear as $\langle q, \lvert w' \rvert \rangle$ with a prefix $w'$ of $w$ that reaches the sink $q$ in $M$. We call the latter a suffix state.
+    \end{enumerate}
+\end{enumerate}
+
+In Algorithm~\ref{alg:addword-no-partition}, a procedure for adding a word to an acyclic DFA is described. The structure is as follows: In the first loop, we traverse the uniquely reachable prefix states, then as soon as the first multiply reachable prefix state is reached, the traversed states are cloned to become the cloned prefix states in the second loop, and once the sink state is the next successor, we add the suffix states in the last loop.
+
+% We categorize the states. Let $r = \langle q, i \rangle \in Q_{M'}$ be a state in the product automaton. If $i = \lvert w \rvert + 1$ we call $r$ a normal state. If $i \le \lvert w \rvert$ holds we call $r$ a prefix state when $q \ne \bot$, otherwise we call $r$ a suffix state.
+
+% In the following, let $q$ be an arbitrary state in $Q_M$ and $w' \in \Sigma^*$ an arbitrary word with $\delta^*_M(q_0, w') = q$.
+
+
+% We make a case destinction on $q$ and $w'$:
+% \begin{enumerate}[(\arabic*)]
+%     \item State $q$ is not the sink state.
+%     \begin{enumerate}[(\alph*)]
+%         \item $w'$ is a prefix of $w$ and therefore $\delta^*_{M'}(q_{0M'}, w') = \langle q, \lvert w' \rvert \rangle$. We see that only one such word $w'$ can exist: assume for contradiction there is another word $w'' = w'a$ with $a \in \Sigma^+$ for which $\delta^*_M(q_0, w'') = q$. That means $\delta^*_M(q, a) = q$ and since $q$ is not a sink state, this means $M$ is not acyclic, contradicting our assumption.
+%         \item $w'$ is not a prefix of $w$ and thus $\delta^*_{M'}(q_{0M'}, w') = \langle q, \lvert w \rvert + 1 \rangle$. We see that the state we end up in is not dependent on $w'$ which means it does not matter how many such words exist, only one such state is reachable in $M'$.
+%     \end{enumerate}
+%     We see that $q$ can appear at most twice in the product automaton this case. If $q$ appears twice, we call $\langle q, \lvert w' \rvert \rangle$ the cloned state of $q$ or if $q$ is not relevant just a cloned state. To differenciate prefix states which are cloned from prefix states which aren't, we call the former \emph{uniquely reachable} prefix states and the latter \emph{multiply reachable} prefix states.
+%     \item State $q$ is the sink state.
+%     \begin{enumerate}[(\alph*)]
+%         \item $w'$ is a prefix of $w$. We see that any prefix $w'$ of $w$ for which $\delta^*_M(q_0, w') = q$ holds, must satisfy $\delta^*_{M'}(q_{0M'}, w') = \langle q, \lvert w' \rvert \rangle$. Let $w_\textit{common}$ be the longest prefix of $w$ for which $\delta^*_M(q_0, w_\textit{common}) \ne q$. We see that any prefix $v$ of $w$ with $\lvert v \rvert > \lvert w_\textit{common} \rvert$ will satisfy $\delta^*_M(q_0, v) = q$ and thus $\delta^*_{M'}(q_{0M'}, v) = \langle q, \lvert v \rvert \rangle$. Therefore, $\lvert w_\textit{common} \rvert - \lvert w \rvert$ such states exist.
+%         \item $w'$ is not a prefix of $w$. We see again, analogously to case (1b) that no matter what such word we choose, we only end up in the state $\langle q, \lvert w \rvert + 1\rangle$.
+%     \end{enumerate}
+%     From the cases (a) and (b) together we get $\lvert w_\textit{common} \rvert - \lvert w \rvert + 1$ states in $Q_{M'}$ reachable in $M'$ in which $q$ appears.
+% \end{enumerate}
+% \todo{I don't know if this is fruitful, but the categorization of states according to these cases might still be useful in the explanation of the algorithm}
+
+% From cases 2a and 2b we get that if $q$ is the sink state, the corresponding sink state in the product automaton is $\langle q, \lvert w \rvert + 1 \rangle$ and $q$ appears in the states $\langle q, i \rangle$ where $i > \lvert w_\textit{common} \rvert$. The former is called normal state and the latter are called suffix states.
+
+% In the algorithm, existing states in $M$ are either prefix states or normal states.
+% The algorithm then adds cloned states and suffix states as needed, adding the states in place.
+
+\begin{algorithm}
+\begin{algorithmic}
+\Procedure{AddWord}{$M, w$}
+    \State Let $\langle Q, \Sigma, q_0, \delta, F \rangle \gets M$, $\langle w_1, \ldots, w_k \rangle \gets w$
+    \State Precondition: $M$ has only one sink state $\bot \in Q$
+    \If{$q_0 = \bot$}
+        \State $q_0 \gets \Call{NewState}{M}$
+    \EndIf
+    \State Initialize $q_{\textit{curr}} \gets q_0$, $i \gets 1$
+    \State \Comment{First, traverse the uniquely reachable prefix states}
+    \While{$i \le k$ and $\delta(q_\textit{curr}, w_i) \ne \bot$ and $\Call{ParentTransitions}{\delta, q_\textit{curr}} \le 1$}
+        \State $q_\textit{prev} \gets q_\textit{curr}$
+        \State $q_\textit{curr} \gets \delta(q_\textit{prev}, w_i)$
+        \State $i \gets i + 1$
+    \EndWhile
+    \While{$i \le k$ and $\delta(q_\textit{curr}, w_i) \ne \bot$} \Comment{Second, add the cloned prefix states}
+        \State $q_\textit{prev} \gets q_\textit{curr}$
+        \State $q_\textit{curr} \gets \delta(q_\textit{prev}, w_i)$
+        \State $q_\textit{curr} \gets \Call{CloneState}{M, q_\textit{curr}}$
+        \State $\delta(q_\textit{prev}, w_i) \gets q_\textit{curr}$
+        \State $i \gets i + 1$
+    \EndWhile
+    \While{$i \le k$} \Comment{Third, add the suffix states}
+        \State $q_\textit{prev} \gets q_\textit{curr}$
+        \State $q_\textit{curr} \gets \Call{NewState}{M}$
+        \State $\delta(q_\textit{prev}, w_i) \gets q_\textit{curr}$
+        \State $i \gets i + 1$
+    \EndWhile
+    \State $F \gets F \cup \{q_\textit{curr}\}$
+\EndProcedure
+\Procedure{ParentTransitions}{$\delta, q$}
+    \State \Return $\lvert\{\langle q', a \rangle \in Q \times \Sigma \mid \delta(q', a) = q_\textit{curr}\}\rvert$
+\EndProcedure
+\Procedure{CloneState}{$M$, $q$}
+    \State Let $\langle Q, \Sigma, q_0, \delta, F \rangle \gets M$, $\langle w_1, \ldots, w_k \rangle \gets w$
+    \State Initialize $q' \gets \Call{NewState}{M}$
+    \State $\delta(q', a) \gets \delta(q, a)$ for all $a \in \Sigma$
+\EndProcedure
+\Procedure{NewState}{$M$}
+    \State Let $\langle Q, \Sigma, q_0, \delta, F \rangle \gets M$, $\langle w_1, \ldots, w_k \rangle \gets w$
+    \State Let $q \notin Q$ be a new state
+    \State $Q \gets Q \cup q$
+    \State \Return $q$
+\EndProcedure
+\end{algorithmic}
+\caption{Algorithm for adding a word to a acyclic DFA}
+\label{alg:addword-no-partition}
+\end{algorithm}
+\todo{maybe we can make the algorithm less verbose? We could merge the loops, but then the sequential structure of the 3 steps is not obvious anymore...}
+
+\todo{add explanation on how CloneState and NumParentTransitions works}
+
+We see that the procedure \textsc{AddWord} has a runtime of $O(\lvert w \rvert \cdot \lvert \Sigma \rvert)$ because for each letter in the word, there is some work to do with runtime in $O(1)$ in the first and last loop and in $O(\lvert \Sigma \rvert)$ in the second loop because cloning a state has a runtime in $O(\lvert \Sigma \rvert)$.
+
+\subsection{Adjusting the \textsc{AddWord} for Incremental Revuz}
+
+In Algorithm~\ref{alg:incremental-revuz}, a procedure for the incremental Revuz Algorithm is given. The algorithm iterates over the words in the stream and adds them to the DFA $M$ with the function \textsc{AddWordAndMinimize}, which adds the word to DFA $M$ and minimizes the automaton.
+
+The procedure \textsc{AddWordAndMinimize} works similarly to \textsc{AddWord}, but it additionally has as input the partition $P$ of the states in $M$ by their height.\footnote{Since the sink state has no height, it is not included in the partition.} Additionally to incrementally updating $M$, it also incrementally updates $P$, so that the partition is available in the next iteration.
+
+To minimize $M$, a loop is added to the end of the function. This loop goes through the created suffix states, cloned prefix states and uniquely reachable prefix states and tries to merge them with states present in the partition. To avoid messing with previous states in the chain of traversed states, the uniquely reachable prefix states are removed in the first while loop and the cloned prefix states and suffix states are not added before the minimization loop.
+
+In addition to constructing the product state, the three while loops also construct a sequence $U$ of visited states that need to be updated, because the language represented by the automaton that starts at these states has changed. The minimization loop then iterates over these states by height. We also need to keep track of the height of prefix states before the word was added. The cloned prefix states inherit the height of the prefix state they are a clone of. These heights are kept track of in $h$.
+
+In minimization loop, we iterate over the states in $U$ in increasing height. If the state is a clone of a state or a uniquely reachable state with a height higher than the length of the suffix so far, the bigger height is taken. Otherwise the length of the so far minimized suffix is taken as the new height. %\todo{maybe make this more clear, what is the suffix here?}
+We now take a look at the equivalence class in $P$ that corresponds to the height we just calculated. If there is a state with the same signature as the state we are visiting, then we merge them, otherwise the state is added to the equivalence class.
+
+At the end of the algorithm, we have a minimal automaton $M$ that recognizes the word $w$ and the corresponding partition $P$ of states according to their heights.
+
+We see that the runtime of any call to \textsc{AddWordAndMinimize} is in $O(\lvert w \rvert \cdot \lvert \Sigma \rvert)$ because all the additional operations in the three while loops are trivially in $O(1)$ and any iteration of the final loop has at most a runtime in $O(\lvert \Sigma \rvert)$\todo{This is not true} and there are $\lvert w \rvert + 1$ iterations.
+
+\todo{\textsc{AddWordAndMinimize} may be unnecessarily verbose. We could just iterate from $\delta^*_M(q_0, \langle w_1, \ldots, w_k \rangle)$ to $\delta^*_M(q_0, \varepsilon)$ instead of constructing $U$}
+
+\begin{algorithm}
+\begin{algorithmic}
+\Procedure{RevuzIncremental}{}
+    \State Initialize Variables $P \gets \langle\rangle$, $M \gets \langle Q, \Sigma, q_0, \delta, F \rangle$ with $Q \gets \{\bot\}$, $\delta : Q \times \Sigma \rightarrow Q$ with default value $\delta(q, a) = \bot$ and $F \gets \emptyset$
+    \While{There are words to process}
+        \State $w \gets \text{next word in stream}$
+        \State $\Call{AddWordAndMinimize}{M, P, w}$
+    \EndWhile
+\EndProcedure
+\end{algorithmic}
+\begin{algorithmic}
+\Procedure{AddWordAndMinimize}{$M, P, w$}
+    \State Let $\langle Q, \Sigma, q_0, \delta, F \rangle \gets M$, $\langle w_1, \ldots, w_k \rangle \gets w$, $\langle P_0, \ldots, P_n \rangle \gets P$
+    \State Precondition: $M$ is minimal with sink state $\bot \in Q$, $P$ is partition of $Q \setminus \{\bot\}$ on heights
+    \If{$q_0 = \bot$}
+        \State $q_0 \gets \Call{NewState}{M}$
+    \EndIf
+    \State Initialize $q_{\textit{curr}} \gets q_0$,
+    $i \gets 1$,
+    $U \gets \langle\rangle$,
+    $h: Q \rightarrow \mathbb N_0$ with default value $h(q) = 0$ for all states $q$
+    \State $h(q_\textit{curr}) \gets \Call{Height}{P, q_\textit{curr}}$
+    \State Remove $q_0$ from $P_{h(q_0)}$
+    \State Prepend $q_0$ to $U$
+    \While{$i \le k$ and $\delta(q_\textit{curr}, w_i) \ne \bot$ and $\Call{ParentTransitions}{\delta, q_\textit{curr}} \le 1$}
+        \State $q_\textit{prev} \gets q_\textit{curr}$
+        \State $q_\textit{curr} \gets \delta(q_\textit{prev}, w_i)$
+        \State $h(q_\textit{curr}) \gets \Call{Height}{P, q_\textit{curr}}$
+        \State Remove $q_\textit{curr}$ from $P_{h(q_\textit{curr})}$
+        \State Prepend $q_\textit{curr}$ to $U$
+        \State $i \gets i + 1$
+    \EndWhile
+    \While{$i \le k$ and $\delta(q_\textit{curr}, w_i) \ne \bot$}
+        \State $q_\textit{prev} \gets q_\textit{curr}$
+        \State $q_\textit{curr} \gets \delta(q_\textit{prev}, w_i)$
+        \State $h' \gets \Call{Height}{P, q_\textit{curr}}$
+        \State $q_\textit{curr} \gets \Call{CloneState}{M, q_\textit{curr}}$
+        \State $h(q_\textit{curr}) \gets h'$
+        \State $\delta(q_\textit{prev}, w_i) \gets q_\textit{curr}$
+        \State Prepend $q_\textit{curr}$ to $U$
+        \State $i \gets i + 1$
+    \EndWhile
+    \While{$i \le k$}
+        \State $q_\textit{prev} \gets q_\textit{curr}$
+        \State $q_\textit{curr} \gets \Call{NewState}{M}$
+        \State $\delta(q_\textit{prev}, w_i) \gets q_\textit{curr}$
+        \State Prepend $q_\textit{curr}$ to $U$
+        \State $i \gets i + 1$
+    \EndWhile
+    \State $F \gets F \cup \{q_\textit{curr}\}$
+    \State $\langle p_0, \ldots, p_k \rangle \gets U$
+    \For{$i = 0, \ldots, k$}\Comment{Minimize DFA $M$ and add missing states to $P$}
+        \State $h' \gets \max\{i, h(p_i)\}$
+        \If{there exists $q \in P_{h'}$ such that $\Call{Signature}{p_i} = \Call{Signature}{q}$}
+            \State Merge $q$ with $p_i$, where $q$ receives the successors of $p_i$
+        \Else
+            \State Add $p_i$ to $P_{h'}$
+        \EndIf
+    \EndFor
+\EndProcedure
+\Procedure{Height}{$P, q$}
+    \State $\langle P_0, \ldots, P_n \rangle \gets P$
+    \State \Return $i$ with $q \in P_i$
+\EndProcedure
+\end{algorithmic}
+\caption{Pseudocode for the incremental Revuz algorithm.}
+\label{alg:incremental-revuz}
+\end{algorithm}
+
+
