@@ -223,8 +223,8 @@ We see that the runtime of any call to \textsc{AddWordAndMinimize} is in $O(\lve
 \begin{algorithm}
 \begin{algorithmic}
 \Procedure{RevuzIncremental}{}
-    \State Initialize Variables $P \gets \langle\rangle$, $M \gets \langle Q, \Sigma, q_0, \delta, F \rangle$ with $Q \gets \{\bot\}$, $\delta : Q \times \Sigma \rightarrow Q$ with default value $\delta(q, a) = \bot$ and $F \gets \emptyset$
-    \While{There are words to process}
+    \State Initialize Variables $P \gets \langle\rangle$, $M \gets \langle Q, \Sigma, q_0, \delta, F \rangle$ with $Q \gets \{\bot\}$, $q_0 = \bot$, $\delta : Q \times \Sigma \rightarrow Q$ with default value $\delta(q, a) = \bot$ and $F \gets \emptyset$
+    \While{there are words to process}
         \State $w \gets \text{next word in stream}$
         \State $\Call{AddWordAndMinimize}{M, P, w}$
     \EndWhile
