@@ -154,7 +154,7 @@ In Algorithm~\ref{alg:addword-no-partition}, a procedure for adding a word to an
     \EndIf
     \State Initialize $q_{\textit{curr}} \gets q_0$, $i \gets 1$
     \State \Comment{First, traverse the uniquely reachable prefix states}
-    \While{$i \le k$ and $\delta(q_\textit{curr}, w_i) \ne \bot$ and $\Call{ParentTransitions}{\delta, q_\textit{curr}} \le 1$}
+    \While{$i \le k$ and $\delta(q_\textit{curr}, w_i) \ne \bot$ and $\Call{ParentTransitions}{\delta, \delta(q_\textit{curr}, w_i)} \le 1$}
         \State $q_\textit{prev} \gets q_\textit{curr}$
         \State $q_\textit{curr} \gets \delta(q_\textit{prev}, w_i)$
         \State $i \gets i + 1$
@@ -180,6 +180,9 @@ In Algorithm~\ref{alg:addword-no-partition}, a procedure for adding a word to an
 \Procedure{CloneState}{$M$, $q$}
     \State Let $\langle Q, \Sigma, q_0, \delta, F \rangle \gets M$, $\langle w_1, \ldots, w_k \rangle \gets w$
     \State Initialize $q' \gets \Call{NewState}{M}$
+    \If{$q \in F$}
+        \State Add $q'$ to $F$
+    \EndIf
     \State $\delta(q', a) \gets \delta(q, a)$ for all $a \in \Sigma$
 \EndProcedure
 \Procedure{NewState}{$M$}
@@ -241,7 +244,7 @@ We see that the runtime of any call to \textsc{AddWordAndMinimize} is in $O(\lve
     \State $h(q_\textit{curr}) \gets \Call{Height}{P, q_\textit{curr}}$
     \State Remove $q_0$ from $P_{h(q_0)}$
     \State Prepend $q_0$ to $U$
-    \While{$i \le k$ and $\delta(q_\textit{curr}, w_i) \ne \bot$ and $\Call{ParentTransitions}{\delta, q_\textit{curr}} \le 1$}
+    \While{$i \le k$ and $\delta(q_\textit{curr}, w_i) \ne \bot$ and $\Call{ParentTransitions}{\delta, \delta(q_\textit{curr}, w_i)} \le 1$}
         \State $q_\textit{prev} \gets q_\textit{curr}$
         \State $q_\textit{curr} \gets \delta(q_\textit{prev}, w_i)$
         \State $h(q_\textit{curr}) \gets \Call{Height}{P, q_\textit{curr}}$
