@@ -241,6 +241,7 @@ We see that the runtime of any call to \textsc{AddWordAndMinimize} is in $O(\lve
     $i \gets 1$,
     $U \gets \langle\rangle$,
     $h: Q \rightarrow \mathbb N_0$ with default value $h(q) = 0$ for all states $q$
+    \State Extend $P$ with $\langle P_{n + 1}, \ldots, P_k \rangle = \langle \emptyset, \ldots, \emptyset \rangle$ if $k > n$
     \State $h(q_\textit{curr}) \gets \Call{Height}{P, q_\textit{curr}}$
     \State Remove $q_0$ from $P_{h(q_0)}$
     \State Prepend $q_0$ to $U$
